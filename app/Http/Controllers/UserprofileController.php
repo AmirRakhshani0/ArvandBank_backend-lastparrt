@@ -38,33 +38,60 @@ class UserprofileController extends Controller
     }
 
 
-public function save(UserprofileSaveValidation $request)
-{
-    $validatedData = $request->validated();
-    $validatedData['password'] = Hash::make($request->password);
+    public function save(UserprofileSaveValidation $request)
+    {
+        try {
+            // 1. دریافت داده‌های تایید شده از Validation
+            $validatedData = $request->validated();
 
-    $user = Userprofile::create($validatedData);
+            // 2. هش کردن پسورد (اگر در ریکوئست ولیدیشن هش نشده است)
+            $validatedData['password'] = Hash::make($request->password);
 
-    if ($request->hasFile('image_url')) {
-        // اضافه کردن 'public' به عنوان آرگومان سوم بسیار مهم است
-        $path = Storage::putFile('UserImage', $request->file('image_url'), 'public');
-        
-        // حالا مسیر در دیتابیس چیزی شبیه به این است: UserImage/filename.jpg
-        $user->update(['image_url' => $path]);
+            // 3. تولید UserCode (اگر از سمت فرانت نمی‌آید، اینجا خودکار بساز)
+            if (!isset($validatedData['UserCode'])) {
+                $validatedData['UserCode'] = 'USR-' . strtoupper(uniqid());
+            }
+
+            // 4. ایجاد کاربر در دیتابیس
+            $user = userprofile::create($validatedData);
+
+            // 5. مدیریت آپلود عکس (اگر ارسال شده باشد)
+            if ($request->hasFile('image_url')) {
+                // ذخیره در فولدر UserImage در دیسک public
+                $path = $request->file('image_url')->store('UserImage', 'public');
+
+                // آپدیت مسیر عکس در دیتابیس
+                $user->update(['image_url' => $path]);
+            }
+
+            // 6. صدور توکن Sanctum برای لاگین خودکار
+            $token = $user->createToken('auth_token')->plainTextToken;
+
+            // 7. بازگشت پاسخ موفقیت‌آمیز به همراه توکن
+            return response()->json([
+                'status' => true,
+                'message' => 'حساب کاربری با موفقیت ایجاد شد',
+                'access_token' => $token,
+                'token_type' => 'Bearer',
+                'user' => new UserprofileSaveResource($user)
+            ], 201);
+
+        } catch (\Exception $e) {
+            // مدیریت خطاهای پیش‌بینی نشده
+            return response()->json([
+                'status' => false,
+                'message' => 'خطایی در ثبت‌نام رخ داد',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
-
-    return response()->json([
-        'message' => 'کاربر با موفقیت ثبت شد',
-        'data' => new UserprofileSaveResource($user)
-    ], 201);
-}
 
     public function me(Request $request)
 {
- 
+
     return response()->json([
         'status' => true,
-        'data' => $request->user() 
+        'data' => $request->user()
     ]);
 }
 
@@ -76,7 +103,7 @@ public function save(UserprofileSaveValidation $request)
         ]);
     }
 
-  
+
     public function show(userprofile $userprofile)
     {
         $userToken = $userprofile->createToken('userprofile | Api');
@@ -87,7 +114,7 @@ public function save(UserprofileSaveValidation $request)
         ] , 200);
     }
 
- 
+
 
 
 // public function update(Request $request, Userprofile $userprofile)
@@ -109,7 +136,7 @@ public function save(UserprofileSaveValidation $request)
 
 //         // ذخیره عکس جدید و دریافت مسیر آن
 //         $path = $request->file('image_url')->store('UserImage', 'public');
-        
+
 //         // آپدیت فیلد عکس در دیتابیس
 //         $userprofile->update(['image_url' => $path]);
 //     }
@@ -124,7 +151,7 @@ public function save(UserprofileSaveValidation $request)
 public function update(Request $request, $id)
 {
     $user = Userprofile::find($id);
-    
+
     if (!$user) {
         return response()->json(['message' => 'کاربر پیدا نشد'], 404);
     }
@@ -144,10 +171,10 @@ public function update(Request $request, $id)
 }
 
 
-  
+
     public function delete(userprofile $userprofile)
     {
         $userprofile->delete();
         return response()->json(['message' => 'User deleted!']);
     }
-} 
+}

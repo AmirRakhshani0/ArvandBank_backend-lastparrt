@@ -9,16 +9,20 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-    public function up(): void
-    {
-        Schema::create('bankcards', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId("UserId");
-            $table->string("CardNumber");
-            $table->bigInteger("Balance");
-            $table->timestamps();
-        });
-    }
+  public function up()
+{
+    Schema::create('bankcards', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained('userprofiles')->onDelete('cascade');
+        $table->string('number');
+        $table->bigInteger('balance')->default(0);
+        $table->string('bank');
+        $table->string('color');
+        $table->string('cvv2');
+        $table->string('expiry');
+        $table->timestamps();
+    });
+}
 
     /**
      * Reverse the migrations.
